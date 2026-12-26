@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{font-size:14px}</style>
+</head>
+<body>
+<title>Kerala Rail Adventure</title>
+<meta name="claude:search" content="A children's train driving game from Trivandrum to Ernakulam Town through Kerala scenery. Drive with a speed lever, change track with left and right buttons, obey speed limits and signals, pick the right platform and keep a safe gap from other trains.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Chettan+2:wght@600;800&family=Nunito:wght@600;800&display=swap">
+<style>
+/* layout: full-screen game. dashboard on top, track canvas in the middle, four big arrows below */
+:root{--deep:#0d3b36;--leaf:#1f7a4d;--paddy:#a7d948;--kasavu:#fff6df;--gold:#f4b92f;--tile:#c8462f;--water:#2493a8;
+--display:"Baloo Chettan 2",system-ui,sans-serif;--body:"Nunito",system-ui,sans-serif;color-scheme:dark}
+html,body{height:100%;margin:0;overflow:hidden}
+body{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;background:var(--deep);color:var(--kasavu);font-family:var(--body);font-weight:600;user-select:none;-webkit-user-select:none}
+#app{position:relative;height:100%;display:flex;flex-direction:column;max-width:1000px;margin:0 auto}
+header{padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));border-bottom:4px solid var(--gold);display:grid;gap:5px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.stat{font:800 18px var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat small{font:600 11px var(--body);opacity:.75;margin-right:3px}
+#speed{font-size:30px;line-height:1}
+#limit{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;color:#111;border:4px solid var(--tile);font:800 14px var(--display)}
+.gap{flex:1;min-width:130px;font-size:12px}
+.bar{height:8px;border-radius:4px;background:#ffffff26;overflow:hidden}
+.bar i{display:block;height:100%}
+#route{width:100%;height:34px;display:block}
+#play{flex:1;display:flex;min-height:0;position:relative}
+#stage{flex:1;position:relative;min-height:0;min-width:0}
+#side{width:74px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px env(safe-area-inset-right,0px) 8px 0;font:800 12px var(--display);background:#092a26;border-left:3px solid var(--gold)}
+#leverV{font-size:22px;font-variant-numeric:tabular-nums}
+#lever{position:relative;width:60px;height:260px;max-height:calc(100% - 64px);touch-action:none;cursor:grab;outline-offset:2px}
+#slot{position:absolute;left:24px;width:12px;top:14px;bottom:14px;border-radius:6px;background:#000a;box-shadow:inset 0 0 0 2px #ffffff30}
+#fill{position:absolute;left:0;right:0;bottom:0;border-radius:6px;background:var(--paddy)}
+#lim{position:absolute;left:-14px;right:-14px;height:3px;background:#ff5a44}
+#knob{position:absolute;left:4px;width:52px;height:28px;margin-bottom:-14px;border-radius:9px;background:linear-gradient(#ffd96b,#e0a012);box-shadow:0 4px 8px #0008;border:2px solid #fff6df;box-sizing:border-box}
+#knob::after{content:"";position:absolute;left:10px;right:10px;top:7px;height:10px;background:repeating-linear-gradient(#7a520a 0 2px,transparent 2px 4px)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#msg{position:absolute;left:8px;right:8px;top:8px;margin:auto;width:fit-content;max-width:calc(100% - 16px);background:var(--kasavu);color:var(--deep);border-radius:12px;border-bottom:4px solid var(--gold);padding:6px 14px;text-align:center;font:800 16px var(--display);pointer-events:none}
+#msg.bad{background:var(--tile);color:#fff}
+.pad{display:flex;justify-content:center;gap:12px;padding:8px 16px}
+button{font:800 18px var(--display);border:0;border-radius:14px;cursor:pointer;background:var(--gold);color:var(--deep);box-shadow:0 4px 0 #a5750f;touch-action:none}
+button:active,button.on{transform:translateY(3px);box-shadow:0 1px 0 #a5750f}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.pad button{flex:1;max-width:220px;height:56px;font-size:24px}
+.pad small{font-size:14px;margin:0 6px}
+@media (max-width:560px){#mf,#mr{display:none}#homeB,#pauseB,#soundB{min-width:40px;height:32px;font-size:15px}header{padding-block:4px}#route{height:30px}#side{width:80px}#lever{height:320px}.stat{font-size:15px}#speed{font-size:24px}.stat small{font-size:9px}#limit{width:28px;height:28px;border-width:3px;font-size:12px}.gap{font-size:11px;min-width:120px}header .row{gap:5px}.mini{font-size:12px;padding:2px 7px}#msg{font-size:14px}}
+@media (max-height:500px){header{gap:2px;padding-block:3px}#route{display:none}.gap .bar{height:4px}#speed{font-size:20px}#limit{width:24px;height:24px;border-width:3px;font-size:11px}
+ .pad{position:absolute;left:0;bottom:0;right:74px;justify-content:space-between;pointer-events:none;padding-bottom:8px}.pad button{flex:none;width:100px;pointer-events:auto}}
+.mini{font-size:13px;padding:2px 10px}
+[hidden]{display:none!important}
+.screen{position:absolute;inset:0;display:flex;overflow:auto;padding:12px;background:#08231fb3}
+.card{margin:auto;width:min(440px,100%);box-sizing:border-box;background:var(--kasavu);color:var(--deep);border-radius:20px;border-top:10px solid var(--gold);padding:16px 20px;display:grid;gap:10px}
+.card h1,.card h2{margin:0;font:800 28px/1.1 var(--display);color:var(--leaf);text-align:center;text-wrap:balance}
+.card ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.5}
+.card input[type=text]{font:800 18px var(--display);padding:8px 12px;border:3px solid var(--leaf);border-radius:12px;background:#fff;color:var(--deep);width:100%;box-sizing:border-box}
+.modes{display:flex;gap:8px;flex-wrap:wrap}
+.modes label{flex:1;min-width:150px;border:2px solid var(--leaf);border-radius:12px;padding:6px 8px;font-size:13px}
+.card button{padding:10px}
+</style>
+<div id="app">
+<header>
+ <div class="row">
+  <div class="stat"><span id="speed">0</span> <small>km/h</small></div>
+  <div class="stat"><small>LIMIT</small><span id="limit">20</span></div>
+  <div class="stat"><small>TIME</small><span id="time">4:00</span></div>
+  <div class="stat"><small>POINTS</small><span id="score">0</span></div>
+  <div class="stat"><small>PEOPLE</small><span id="people">0</span></div>
+  <div><button class="mini" id="homeB">⌂ Home</button> <button class="mini" id="pauseB">Pause</button> <button class="mini" id="soundB">Sound on</button></div>
+ </div>
+ <div class="row">
+  <div class="gap"><span id="nf">MEMU ahead</span>: <b id="gf">25 km</b> <span id="mf">(keep over 10)</span><div class="bar"><i id="bf"></i></div></div>
+  <div class="gap">Venad behind: <b id="gr">15 km</b> <span id="mr">(keep over 5)</span><div class="bar"><i id="br"></i></div></div>
+ </div>
+ <canvas id="route" aria-label="Route progress"></canvas>
+</header>
+<div id="play">
+<div id="stage">
+ <canvas id="cv"></canvas>
+ <div id="msg" role="status" hidden></div>
+ <div class="screen" id="startS"><form class="card" id="form">
+  <h1>Kerala Rail Adventure</h1>
+  <label for="tname">Name your train</label>
+  <input type="text" id="tname" maxlength="22" placeholder="Malabar Magic" autocomplete="off">
+  <ul>
+   <li>Slide the <b>speed lever</b> on the right. 40% means 40 km/h. 0% is the brake.</li>
+   <li><b>◀ ▶</b> (or swipe) change track. Every coach follows the engine.</li>
+   <li>18 km before a red signal you are warned. <b>Move off the oncoming train's track yourself.</b></li>
+   <li>At Kayamkulam, wait for the Venad Express to pass.</li>
+   <li>Leaving a station: 20 for 3 km. Then up to 100. Last 4 km: 15.</li>
+   <li>Stop at the glowing platform and at red signals.</li>
+   <li><b>A crash ends the game!</b></li>
+   <li>Stay 10 km behind the MEMU and 5 km ahead of the Venad Express.</li>
+   <li>500 points = 3 stars, 250 = 2, 100 = 1. Every 500 points you collect = 1 big star. 50 big stars = next level.</li>
+  </ul>
+  <div id="progress" style="text-align:center;font:800 15px var(--display)"></div>
+  <div class="modes">
+   <label><input type="radio" name="mode" value="easy" id="mEasy"> <b>Little driver</b><br>Train slows itself in speed zones.</label>
+   <label><input type="radio" name="mode" value="pro" id="mPro" checked> <b>Loco pilot</b><br>You control the speed.</label>
+  </div>
+  <button type="submit">Start the journey</button>
+  <button type="button" id="resume" hidden>Back to my game</button>
+ </form></div>
+ <div class="screen" id="endS" hidden><div class="card">
+  <h2 id="endT"></h2><p id="endP" style="margin:0;text-align:center"></p>
+  <button id="again">Play again</button><button id="home">Change name or mode</button>
+ </div></div>
+</div>
+<div id="side">
+ <output id="leverV">0%</output>
+ <div id="lever" role="slider" tabindex="0" aria-label="Speed lever" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="slot"><div id="fill"></div><div id="lim"></div></div><div style="position:absolute;left:0;right:0;top:14px;bottom:14px;pointer-events:none"><div id="knob"></div></div></div>
+ <span>BRAKE</span>
+</div>
+</div>
+<div class="pad">
+ <button data-k="ArrowLeft" aria-label="Left track">◀<small>LEFT TRACK</small></button>
+ <button data-k="ArrowRight" aria-label="Right track"><small>RIGHT TRACK</small>▶</button>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const ST=[["Trivandrum","തിരുവനന്തപുരം",0,5],["Kollam","കൊല്ലം",60,3],["Kayamkulam","കായംകുളം",120,3],["Chengannur","ചെങ്ങന്നൂർ",180,3],["Kottayam","കോട്ടയം",240,3],["Ernakulam Town","എറണാകുളം ടൗൺ",300,5]];
+const K=0.03, LIMIT_TIME=240, END=300, NOTICE=18;
+const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0];
+const lanesOf=i=>ST[i][3]===5?[0,1,2,3,4]:[1,2,3];
+let G, muted=false, name="Malabar Magic", mode="pro";
+
+/* ---------- sound (made in the browser) ---------- */
+let ac,noise,rumble,squeal,clackD=0;
+function audioInit(){
+ if(ac){ac.resume();return}
+ ac=new AudioContext();
+ noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);
+ const d=noise.getChannelData(0);let last=0;
+ for(let i=0;i<d.length;i++){last=(last+.02*(Math.random()*2-1))/1.02;d[i]=last*3.5}
+ const loop=(type,f,q)=>{const s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();
+  s.buffer=noise;s.loop=true;fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(ac.destination);s.start();return g};
+ rumble=loop("lowpass",220,.7);squeal=loop("bandpass",3200,18);
+}
+function beep(f,d=.15,type="square",vol=.05,delay=0){
+ if(muted||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;
+ o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+ o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d);
+}
+function thud(delay,f,vol){
+ if(muted||!ac)return;const s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime+delay;
+ s.buffer=noise;fl.type="bandpass";fl.frequency.value=f;fl.Q.value=1.2;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.07);
+ s.connect(fl);fl.connect(g);g.connect(ac.destination);s.start(t,Math.random());s.stop(t+.08);
+}
+function horn(){
+ if(muted||!ac)return;const t=ac.currentTime,fl=ac.createBiquadFilter(),g=ac.createGain();
+ fl.type="lowpass";fl.frequency.value=1400;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.06,t+.08);g.gain.setValueAtTime(.06,t+.9);g.gain.linearRampToValueAtTime(0,t+1.2);
+ fl.connect(g);g.connect(ac.destination);
+ for(const f of [277,311,370,372]){const o=ac.createOscillator();o.type="sawtooth";o.frequency.value=f;o.connect(fl);o.start(t);o.stop(t+1.25)}
+}
+const chime=()=>[523,659,784].forEach((f,i)=>beep(f,.4,"sine",.1,i*.18));
+const crashSound=()=>{for(let i=0;i<10;i++)thud(i*.05,200+Math.random()*900,.9);beep(70,1,"sawtooth",.15)};
+function trainSound(dt){
+ if(!ac)return;const on=G&&!G.done&&!G.paused&&!muted&&$("startS").hidden, v=on?G.v:0;
+ rumble.gain.setTargetAtTime(v/100*.5,ac.currentTime,.1);
+ squeal.gain.setTargetAtTime(on&&G.braking&&v>2&&v<45?.25:0,ac.currentTime,.05);
+ if(v<1)return;
+ if((clackD+=v*dt)>38){clackD=0;thud(0,900,.5);thud(.08,650,.35);thud(.2,900,.4);thud(.28,650,.28)} // clickety-clack
+}
+
+/* ---------- progress across games ---------- */
+let total=0;
+try{total=+localStorage.getItem("krTotal")||0}catch(e){}
+const bigStars=()=>Math.floor(total/500), level=()=>1+Math.floor(bigStars()/50);
+const progressText=()=>`Level ${level()} · Big stars ${bigStars()} · ${50-bigStars()%50} more to level ${level()+1}`;
+
+/* ---------- game state ---------- */
+const SW=3;                      // length of a crossover in km
+const smooth=f=>{f=Math.max(0,Math.min(1,f));return f*f*(3-2*f)};
+function newGame(){
+ const plat=[pick([0,1,2,3,4])];
+ for(let i=1;i<6;i++)plat.push(pick(lanesOf(i).filter(l=>l!==plat[i-1])));
+ // 3 crossing signals, in 3 different sections
+ const secs=[0,1,2,3,4].sort(()=>Math.random()-.5).slice(0,3);
+ const signals=secs.map(i=>({km:ST[i][2]+rnd(29,34),state:"idle",bad:false}));
+ G={t:0,p:0,v:0,base:plat[0],sw:[],plat,n:1,score:0,people:0,front:25,rear:15,signals,opp:null,
+    dwell:null,vt:null,over:0,zonePen:{},close:false,run:false,paused:false,done:false,msg:"",msgT:0,shake:0,braking:false,
+    lvl:level(),k:K*(1+.05*Math.min(level()-1,4))};
+ setLever(0);board(0);
+}
+const platNo=i=>G.plat[i]-lanesOf(i)[0]+1;
+function say(text,secs=3,bad=false){G.msg=text;G.msgT=secs;const m=$("msg");m.textContent=text;m.className=bad?"bad":"";m.hidden=false}
+function gain(n){G.score+=n}
+function lose(n,text){buzz(120);G.score=Math.max(0,G.score-n);G.shake=.35;say(`${text} −${n} points`,3,true);beep(150,.4,"sawtooth",.1)}
+let lever=0;
+function setLever(v){
+ lever=Math.max(0,Math.min(100,v));const n=Math.round(lever),el=$("lever");
+ $("knob").style.bottom=n+"%";$("knob").style.position="absolute";$("fill").style.height=n+"%";
+ $("leverV").textContent=n+"%";el.setAttribute("aria-valuenow",n);
+}
+function zone(){
+ if(G.p-ST[G.n-1][2]<3)return{lim:20,id:"d"+G.n};
+ if(ST[G.n][2]-G.p<=4)return{lim:15,id:"a"+G.n};
+ return{lim:100,id:""};
+}
+const wide=km=>km<=4||km>=END-22;
+const trainKm=()=>10*V.cl/V.ppk;
+// the lane at any point of the line; every coach reads it at its own position, so it follows the engine
+const laneKm=x=>G.sw.reduce((l,s)=>l+(s.to-s.from)*smooth((x-s.start)/SW),G.base);
+const laneAt=d=>laneKm(G.p-d);
+const targetLane=()=>G.sw.length?G.sw[G.sw.length-1].to:G.base;
+const switching=()=>G.sw.some(s=>G.p<s.start+SW);
+function addSwitch(to){G.sw.push({from:targetLane(),to,start:G.p+.5})}
+function moveSwitches(){while(G.sw.length&&G.p-G.sw[0].start-SW>trainKm()*1.4)G.base=G.sw.shift().to}
+// is any coach still on this track?
+function onTrack(lane){for(let d=0;d<=trainKm();d+=.25)if(Math.round(laneAt(d))===lane)return true;return false}
+function changeLane(d){
+ if(!G||G.done||G.paused)return;
+ const to=targetLane()+d, lo=wide(G.p+.5)?0:1, hi=wide(G.p+.5)?4:3;
+ if(G.dwell||ST[G.n][2]-G.p<5){say("Too close to the station to change track.",1.5,true);return}
+ if(switching()){say("Wait, the train is still crossing.",1.2);return}
+ if(to<lo||to>hi){say("No track on that side.",1.2);return}
+ const o=G.opp;
+ if(o&&o.lane===to&&o.km+o.len>G.p-trainKm()){say("A train is coming on that track!",1.2,true);return}
+ addSwitch(to);beep(240,.08);say(`Points set ${d<0?"left":"right"}. All coaches will follow the engine.`,1.5);
+}
+
+/* ---------- stations and passengers ---------- */
+function board(i){
+ const out=i===0?0:i===5?G.people:2, inn=i===5?0:10;
+ G.dwell={i,t:0,dur:i===5?3.5:3,out,inn,before:G.people};
+ say(i===0?`Trivandrum, platform ${platNo(0)}. 10 passengers are boarding.`
+   :i===5?`Ernakulam Town. All ${out} passengers get down.`:`${ST[i][0]}: ${out} get down, ${inn} get in.`,3.5);
+}
+function dwellStep(dt){
+ const d=G.dwell;d.t+=dt;const f=Math.min(1,d.t/d.dur);
+ G.people=d.before-Math.round(d.out*Math.min(1,f*2))+Math.round(d.inn*Math.max(0,f*2-1));
+ if(f<1)return;
+ if(d.i===2&&G.rear!==null){
+  if(!G.vt&&!d.passing){d.passing=true;G.vt={km:G.p-trainKm()-3,len:8,lane:G.plat[2]===1?2:G.plat[2]-1};horn();say("Red signal. Let the Venad Express pass first.",3,true)}
+  const gap=G.vt?G.vt.km-G.p:99;
+  if(gap<10){if(gap>0&&G.msgT<=0)say("Venad Express has passed. Wait until it is 10 km ahead.",2);return}
+  G.rear=null;G.front=12;G.close=false;
+ }
+ G.dwell=null;chime();
+ if(d.i===5){finish();return}
+ if(d.i>0)G.n++;
+ horn();say(`Green signal! Slide the lever up. Next: ${ST[G.n][0]}.`,3);
+}
+function arrive(stopped){
+ const i=G.n;G.v=0;setLever(0);
+ const right=Math.round(laneAt(0))===G.plat[i];
+ if(!stopped)lose(30,`You passed ${ST[i][0]}, so the train stopped itself.`);
+ else if(!right)lose(20,`Wrong platform. It was platform ${platNo(i)}.`);
+ else gain(60);
+ if(!G.zonePen["a"+i])gain(10);
+ board(i);
+}
+
+function crash(who){
+ G.done=true;G.shake=.8;crashSound();buzz([200,80,300]);
+ end(false,`Crash! Your train hit ${who}.`);
+}
+
+function update(dt){
+ if(!G||G.done||G.paused)return;
+ G.shake=Math.max(0,G.shake-dt);
+ if(G.msgT>0&&(G.msgT-=dt)<=0)$("msg").hidden=true;
+ if(G.vt){G.vt.km+=100*G.k*dt;if(G.vt.km>G.p+45)G.vt=null}
+ if(G.run)G.t+=dt;
+ if(G.dwell){dwellStep(dt);return}
+ if(!G.run){if(lever>0){G.run=true}else return}
+ const z=zone(), i=G.n, S=ST[i][2];
+
+ /* speed follows the lever */
+ let want=lever;
+ if(mode==="easy")want=Math.min(want,z.lim);
+ G.braking=want<G.v-8;
+ G.v=want>G.v?Math.min(want,G.v+40*dt):Math.max(want,G.v-55*dt);
+ const before=G.p;G.p=Math.min(END+.6,G.p+G.v*G.k*dt);
+
+ /* leaving the 5-platform yard */
+ if(G.p>.5&&G.p<10&&!switching()&&(targetLane()===0||targetLane()===4))addSwitch(targetLane()?3:1);
+ moveSwitches();
+
+ /* speed limit */
+ if(z.lim<100&&G.v>z.lim+2){G.over+=dt;if(G.over>2&&!G.zonePen[z.id]){G.zonePen[z.id]=true;lose(20,`Too fast! The limit is ${z.lim}.`)}}
+ else G.over=0;
+ if(before-ST[i-1][2]<3&&G.p-ST[i-1][2]>=3&&!G.zonePen["d"+i])gain(10);
+
+ /* station */
+ const left=S-G.p;
+ if(before<S-NOTICE&&left<=NOTICE){say(`${ST[i][0]} in ${NOTICE} km: go to platform ${platNo(i)}. Slow to 15 for the last 4 km.`,4,false);chime()}
+ if(G.v===0&&left<=1.2&&left>=-.3){arrive(true);return}
+ if(left<-.3){G.p=S;arrive(false);return}
+
+ /* the 3 crossings: warning 18 km ahead, the player changes track, then the other train passes */
+ const L=trainKm();
+ for(const s of G.signals){
+  if(s.state==="idle"&&s.km-G.p<=NOTICE&&s.km>G.p){
+   s.state="red";s.wait=0;s.lane=Math.max(1,Math.min(3,targetLane()));
+   say(`${NOTICE} km: RED signal. A train is coming on YOUR track ${s.lane}. Press ◀ or ▶ to move all coaches away!`,6,true);horn();
+  }
+  if(s.state!=="red")continue;
+  const mine=targetLane()===s.lane, clear=!mine&&!onTrack(s.lane);
+  // the stop line moves forward if coaches are still crossing, so you can drive them clear
+  const last=G.sw[G.sw.length-1], hold=!mine&&last?Math.max(s.km,last.start+SW+L+.3):s.km, d=hold-G.p;
+  if(d<=0){
+   if(!s.bad&&G.v>1){s.bad=true;lose(30,"Red signal! The train stopped itself.");setLever(0)}
+   G.v=0;G.p=Math.min(G.p,hold);
+   if(mine&&G.msgT<=0)say("Change track now! Press ◀ or ▶, then slide the lever up.",2,true);
+  }
+  if(!G.opp){
+   s.wait+=dt;
+   // it waits for every coach to cross. If you stay on its track, it comes anyway
+   if(clear?(s.km-G.p<=8||G.v===0):mine&&(s.km-G.p<=3||s.wait>20)){G.opp={km:G.p+V.nose/V.ppk+2,len:5,lane:s.lane};horn()}
+  }
+ }
+
+ /* oncoming train */
+ const o=G.opp;
+ if(o){
+  o.km-=(110+5*Math.min(G.lvl-1,4))*G.k*dt;
+  for(let d=0;d<=L;d+=.25){const x=G.p-d;
+   if(x>=o.km&&x<=o.km+o.len&&Math.round(laneAt(d))===o.lane){crash("the oncoming train");return}}
+  const s=G.signals.find(s=>s.state==="red");
+  if(s&&o.km+o.len<G.p){s.state="green";if(!s.bad)gain(30);say(s.bad?"Green signal. You may go.":"Green signal. Well done! +30 points",2.5);beep(880,.3,"sine",.1)}
+  if(o.km+o.len<G.p-L-2)G.opp=null;
+ }
+
+ /* gaps to the other trains: they hold while you handle a signal or a station */
+ const hold=G.signals.some(s=>s.state==="red")||(z.lim===100&&S-G.p<=12);
+ if(!hold){
+  const open=z.lim===100;
+  const memu=open?84+10*Math.sin(G.t/11):z.lim, venad=open?81+9*Math.sin(G.t/9+2):z.lim;
+  const passed=G.rear===null, lead=passed?"Venad Express":"MEMU", min=passed?8:10;
+  G.front=Math.min(40,G.front+(memu+(passed?4:0)-G.v)*.012*dt);
+  if(!passed)G.rear=Math.min(30,G.rear+(G.v-venad)*.012*dt);
+  if(G.front<=0){crash("the "+lead+" ahead");return}
+  if(!passed&&G.rear<=0){crash("the Venad Express");return}
+  const close=G.front<min||(!passed&&G.rear<5);
+  if(close&&!G.close)lose(20,G.front<min?`Too close to the ${lead}. Slow down!`:"The Venad is close behind. Speed up!");
+  G.close=close;
+ }
+}
+
+function finish(){
+ if(G.t<=LIMIT_TIME)gain(50);
+ G.done=true;end(true);
+}
+function end(win,why){
+ G.done=true;$("msg").hidden=true;
+ const stars=G.score>=500?3:G.score>=250?2:G.score>=100?1:0;
+ const was=bigStars(), oldLevel=level();
+ total+=G.score;try{localStorage.setItem("krTotal",total)}catch(e){}
+ const sec=Math.round(G.t);
+ $("endT").textContent="★".repeat(stars)+"☆".repeat(3-stars)+(win?" You reached Ernakulam Town!":" Game over");
+ $("endP").textContent=(win?`${name} arrived in ${clock(sec)}${sec<=LIMIT_TIME?" (on time, +50)":" (late, no time bonus)"}.`
+   :`${why} ${name} travelled ${Math.floor(G.p)} of 300 km.`)+` Points: ${G.score}. `
+   +(bigStars()>was?"You won a BIG STAR! ":"")+(level()>oldLevel?"New level unlocked! ":"")+progressText();
+ $("progress").textContent=progressText();
+ $("endS").hidden=false;if(win)chime();
+}
+const clock=s=>`${s<0?"-":""}${Math.abs(s)/60|0}:${String(Math.abs(s)%60).padStart(2,"0")}`;
+
+/* ---------- drawing ---------- */
+const cv=$("cv"),c=cv.getContext("2d"),rc=$("route"),r=rc.getContext("2d");
+let V={w:400,h:600,cl:30,ppk:26,nose:260,lw:40,cx:200};
+function fit(){
+ const d=devicePixelRatio||1;
+ for(const [el,ctx] of [[cv,c],[rc,r]]){el.width=el.clientWidth*d;el.height=el.clientHeight*d;ctx.setTransform(d,0,0,d,0,0)}
+ const w=cv.clientWidth,h=Math.max(200,cv.clientHeight);
+ const cl=Math.max(h*.052,Math.min(17,h*.056));
+ V={w,h,cl,nose:h*.44,ppk:Math.max(h*.055,cl*10/9.5),lw:Math.min(58,w*.64/5),cx:w/2};
+}
+addEventListener("resize",fit);
+const laneX=l=>V.cx+(l-2)*V.lw;
+const yOf=km=>V.nose-(km-G.p)*V.ppk;
+const seed=(a,b)=>{const x=Math.sin(a*127.1+b*311.7)*43758.5453;return x-Math.floor(x)};
+const rr=(x,y,w,h,rad,fill)=>{c.fillStyle=fill;c.beginPath();c.roundRect(x,y,w,h,rad);c.fill()};
+const dot=(x,y,rx,ry,fill,a=0)=>{c.fillStyle=fill;c.beginPath();c.ellipse(x,y,rx,ry,a,0,7);c.fill()};
+
+function palm(x,y,s){
+ dot(x+s*.5,y+s*.6,s*.7,s*.35,"#0002");
+ for(let i=0;i<7;i++){const a=i*.9+x;dot(x+Math.cos(a)*s*.55,y+Math.sin(a)*s*.55,s*.62,s*.17,i%2?"#1f7a3d":"#2f9a48",a)}
+ dot(x-3,y,s*.13,s*.13,"#8a5a20");dot(x+3,y+2,s*.13,s*.13,"#a5701f");
+}
+function house(x,y){
+ rr(x-18,y-14,36,28,3,"#f3e3c3");c.fillStyle="#c8462f";c.beginPath();c.moveTo(x-22,y-4);c.lineTo(x,y-22);c.lineTo(x+22,y-4);c.fill();
+ rr(x-4,y+1,8,13,1,"#6b3b1f");rr(x-14,y+1,7,6,1,"#2493a8");rr(x+7,y+1,7,6,1,"#2493a8");
+}
+function houseboat(x,y){
+ dot(x,y+6,26,11,"#6e4320");rr(x-17,y-12,34,17,9,"#c99a4b");
+ c.strokeStyle="#8a6327";c.lineWidth=1;for(let i=-12;i<14;i+=6){c.beginPath();c.moveTo(x+i,y-11);c.lineTo(x+i,y+4);c.stroke()}
+}
+function snakeboat(x,y){
+ c.strokeStyle="#3d2412";c.lineWidth=5;c.beginPath();c.moveTo(x,y+34);c.quadraticCurveTo(x+6,y,x-2,y-34);c.stroke();
+ for(let i=-20;i<=24;i+=9)dot(x+2,y+i,3,3,i%2?"#f4b92f":"#fff6df");
+}
+function elephant(x,y){
+ dot(x,y,17,13,"#6d7378");dot(x+15,y-5,9,9,"#7c838a");dot(x+10,y-6,5,8,"#60666b");
+ c.strokeStyle="#7c838a";c.lineWidth=5;c.beginPath();c.moveTo(x+22,y-3);c.quadraticCurveTo(x+29,y+6,x+22,y+12);c.stroke();
+ rr(x-10,y+8,6,11,2,"#5d6368");rr(x+5,y+8,6,11,2,"#5d6368");dot(x+17,y-7,1.5,1.5,"#111");
+}
+function scenery(scroll){
+ const {w,h}=V,trackL=laneX(0)-V.lw,trackR=laneX(4)+V.lw;
+ c.fillStyle="#5da443";c.fillRect(0,0,w,h);
+ const cell=90;
+ for(let row=Math.floor((scroll-h)/cell)-1;row<=Math.floor((scroll+cell*2)/cell)+1;row++){
+  const y=V.nose+scroll-row*cell,region=Math.floor(row/9);
+  for(const side of [0,1]){
+   const x0=side?trackR:0,x1=side?w:trackL,sw=x1-x0;if(sw<8)continue;
+   const water=((region+side)%3+3)%3===0, paddy=((region+side)%3+3)%3===1;
+   c.fillStyle=water?"#2493a8":paddy?(row%2?"#a7d948":"#93c93c"):(row%2?"#5da443":"#569b3e");
+   c.fillRect(x0,y-cell/2,sw,cell+1);
+   const x=x0+sw*(.2+.6*seed(row,side)),k=seed(row,side+5);
+   if(water){
+    c.strokeStyle="#bfeaf080";c.lineWidth=2;for(let i=0;i<3;i++){const wx=x0+sw*seed(row,i+9),wy=y-30+i*28;c.beginPath();c.moveTo(wx,wy);c.quadraticCurveTo(wx+8,wy-4,wx+16,wy);c.stroke()}
+    if(k<.22)houseboat(x,y);else if(k<.32)snakeboat(x,y);
+   }else{
+    if(paddy){c.strokeStyle="#4f8f2c60";c.lineWidth=1;for(let px=x0+6;px<x1;px+=10){c.beginPath();c.moveTo(px,y-40);c.lineTo(px,y+40);c.stroke()}}
+    if(k<.2)house(x,y);else if(k<.27&&!paddy)elephant(x,y);else if(k<.75)palm(x,y,20+10*seed(row,7));
+    if(seed(row,side+11)>.55)palm(side?x1-14:x0+14,y+34,18);
+   }
+  }
+ }
+}
+function track(){
+ const {h,lw}=V;
+ for(let l=0;l<5;l++){
+  const outer=l===0||l===4, x=laneX(l);
+  for(let y=-10;y<h+10;y+=10){
+   const km=G.p+(V.nose-y)/V.ppk;
+   let tx=x;
+   if(outer&&!wide(km)){const over=Math.min(km-4,END-22-km);if(over>2.5)continue;tx=x+(laneX(l?3:1)-x)*over/2.5}
+   c.fillStyle="#b08a64";c.fillRect(tx-lw*.42,y,lw*.84,11);
+  }
+  for(let y=((G.p*V.ppk)%14)-14;y<h+10;y+=14){
+   const km=G.p+(V.nose-y)/V.ppk;if(outer&&!wide(km))continue;
+   c.fillStyle="#5a3a24";c.fillRect(x-lw*.34,y,lw*.68,5);
+  }
+  for(let y=-10;y<h+10;y+=10){
+   const km=G.p+(V.nose-y)/V.ppk;if(outer&&!wide(km))continue;
+   c.fillStyle="#dfe6ea";c.fillRect(x-lw*.22,y,3,11);c.fillRect(x+lw*.22-3,y,3,11);
+  }
+ }
+}
+function crossovers(){
+ const lw=V.lw;
+ for(const s of G.sw){
+  if(yOf(s.start)<-20||yOf(s.start+SW)>V.h+120)continue;
+  const at=f=>[laneX(s.from+(s.to-s.from)*smooth(f)),yOf(s.start+SW*f)];
+  const line=(off,col,wd)=>{c.strokeStyle=col;c.lineWidth=wd;c.beginPath();for(let k=0;k<=30;k++){const [x,y]=at(k/30);k?c.lineTo(x+off,y):c.moveTo(x+off,y)}c.stroke()};
+  line(0,"#b08a64",lw*.72);
+  c.strokeStyle="#5a3a24";c.lineWidth=4;
+  for(let k=1;k<14;k++){const [x,y]=at(k/14),[x2,y2]=at(k/14+.02),n=Math.hypot(x2-x,y2-y)||1,nx=-(y2-y)/n*lw*.34,ny=(x2-x)/n*lw*.34;c.beginPath();c.moveTo(x-nx,y-ny);c.lineTo(x+nx,y+ny);c.stroke()}
+  for(const off of [-lw*.2,lw*.2]){line(off,"#4b3526",5);line(off,"#f4f8fa",2.5)}
+  const [mx,my]=at(.05);dot(mx+(s.to>s.from?-1:1)*lw*.42,my,4,4,"#f4b92f"); // points lever
+ }
+}
+function person(x,y,col){dot(x,y+4,4,5,col);dot(x,y-3,3,3,"#8d5a35");}
+function building(s,i,right,top){
+ const w=Math.max(46,Math.min(180,right-6)),x=Math.max(2,right-w),y=top+26,h=92;
+ rr(x+5,y+6,w,h,6,"#0003");rr(x,y+22,w,h-22,4,"#fbe9c6");
+ c.fillStyle="#b83d28";c.beginPath();c.moveTo(x-3,y+28);c.lineTo(x+w*.18,y);c.lineTo(x+w*.82,y);c.lineTo(x+w+3,y+28);c.fill();
+ c.strokeStyle="#8f2c1c";c.lineWidth=1;for(let k=x+6;k<x+w;k+=8){c.beginPath();c.moveTo(k,y+27);c.lineTo(x+w/2+(k-x-w/2)*.66,y+2);c.stroke()}
+ dot(x+w/2,y+14,8,8,"#fff");c.strokeStyle="#111";c.beginPath();c.moveTo(x+w/2,y+9);c.lineTo(x+w/2,y+14);c.lineTo(x+w/2+4,y+14);c.stroke();
+ rr(x+3,y+32,w-6,34,4,"#ffd63a");c.fillStyle="#111";c.textAlign="center";
+ c.font="800 13px 'Baloo Chettan 2',sans-serif";c.fillText(s[1],x+w/2,y+46,w-10);c.fillText(s[0].toUpperCase(),x+w/2,y+61,w-10);
+ const n=Math.max(2,Math.floor(w/28));for(let k=0;k<n;k++){const ax=x+(k+.5)*w/n;rr(ax-7,y+71,14,h-71,7,"#6b3b1f")}
+ // homes beside the station
+ for(let k=0;k<3;k++){const hx=x+w*(.25+.5*(k%2)),hy=y+h+38+k*48;if(w>70||k%2===0){house(Math.max(24,hx),hy);palm(Math.max(24,hx)+28,hy+8,14)}}
+}
+function stations(){
+ const L=trainKm();
+ ST.forEach((s,i)=>{
+  const top=yOf(s[2]+1),bot=yOf(s[2]-L-.5);if(bot<-60||top>V.h+60)return;
+  const ls=lanesOf(i),lw=V.lw,cur=G.dwell?G.dwell.i===i:i===G.n;
+  if(cur){
+   c.fillStyle="#f4b92f55";c.fillRect(laneX(G.plat[i])-lw*.46,top,lw*.92,bot-top);
+   c.fillStyle="#fff6df";c.font="800 14px 'Baloo Chettan 2',sans-serif";c.textAlign="center";c.fillText("★ STOP",laneX(G.plat[i]),top+16);
+  }
+  for(const l of ls){
+   const x=laneX(l)-lw*.55;rr(x,top,lw*.14,bot-top,3,"#d9d3c5");
+   c.fillStyle="#f4b92f";c.fillRect(x+lw*.11,top,2,bot-top);
+   rr(laneX(l)-11,top-22,22,18,5,"#0d3b36");c.fillStyle="#fff";c.font="800 12px sans-serif";c.textAlign="center";c.fillText(l-ls[0]+1,laneX(l),top-9);
+  }
+  // station signal: red while passengers move, green when you may leave
+  if(cur||i===G.n-1){
+   const x=laneX(ls[ls.length-1])+lw*.72,y=top+4,red=!!G.dwell;
+   rr(x-9,y-30,18,36,7,"#1b1f22");dot(x,y-21,5.5,5.5,red?"#ff3b30":"#4a1d1b");dot(x,y-7,5.5,5.5,red?"#17401f":"#34e06a");
+  }
+  building(s,i,laneX(ls[0])-lw*.68,top);
+ });
+}
+function passengers(){
+ const d=G.dwell;if(!d)return;
+ const x=laneX(G.plat[d.i])-V.lw*.5, shirts=["#e8467c","#f4b92f","#7b4fd1","#fff","#ff7a2f"];
+ const walk=(n,from,to,t0,t1,seedN)=>{for(let k=0;k<n;k++){
+  const f=Math.max(0,Math.min(1,((d.t/d.dur)-t0-(t1-t0)*.5*k/n)/((t1-t0)*.5)));
+  if(f>0&&f<1||(f===0&&from<0)){const y=V.nose+V.cl*(1+8*seed(k,seedN));person(x+from+(to-from)*f,y,shirts[k%5])}}};
+ walk(Math.min(d.out,14),V.lw*.5,-V.lw*.9,0,.5,3);      // getting down
+ walk(d.inn,-V.lw*.9,V.lw*.45,.5,1,8);                  // getting in
+}
+function signals(){
+ for(const s of G.signals){
+  const y=yOf(s.km+1);if(y<-40||y>V.h+40)continue;
+  const x=laneX(3)+V.lw*.75, red=s.state==="red";
+  c.fillStyle="#fff";c.fillRect(laneX(1)-V.lw*.45,y,V.lw*2.9,2);
+  rr(x-10,y-34,20,40,7,"#1b1f22");
+  dot(x,y-24,6,6,red?"#ff3b30":"#4a1d1b");dot(x,y-8,6,6,red?"#17401f":"#34e06a");
+ }
+}
+function coach(x,y,w,len,body,roof,engine,dir){
+ rr(x-w/2+4,y+4,w,len-3,6,"#0003");
+ rr(x-w/2,y,w,len-3,engine?10:5,body);rr(x-w*.3,y+4,w*.6,len-11,4,roof);
+ if(engine){const fy=dir>0?y+3:y+len-12;rr(x-w*.36,fy,w*.72,6,2,"#9fe3ff");dot(x-w*.25,dir>0?y+1:y+len-4,2.5,2.5,"#fff7a8");dot(x+w*.25,dir>0?y+1:y+len-4,2.5,2.5,"#fff7a8")}
+ else for(let i=5;i<len-10;i+=8){c.fillStyle="#14333d";c.fillRect(x-w/2+2,y+i,3,5);c.fillRect(x+w/2-5,y+i,3,5)}
+}
+function playerTrain(){
+ const w=V.lw*.62, kmPer=V.cl/V.ppk;
+ c.strokeStyle="#222";c.lineWidth=5;c.beginPath();
+ for(let i=0;i<=20;i++){const x=laneX(laneAt(i*kmPer/2)),y=V.nose+i*V.cl/2;i?c.lineTo(x,y):c.moveTo(x,y)}
+ c.stroke();   // couplers
+ for(let i=9;i>=0;i--){
+  const a=laneX(laneAt(i*kmPer)), b=laneX(laneAt((i+1)*kmPer)), y=V.nose+i*V.cl;
+  c.save();c.translate((a+b)/2,y+V.cl/2);c.rotate(-Math.atan2(a-b,V.cl));   // tilt along the crossover
+  if(i===0)coach(0,-V.cl/2,w,V.cl,"#c8462f","#f4b92f",true,1);else coach(0,-V.cl/2,w,V.cl,"#1668a8","#e9eef2",false,1);
+  c.restore();
+ }
+ c.font="800 13px 'Baloo Chettan 2',sans-serif";const tw=c.measureText(name).width+14;
+ const lx=Math.min(V.w-tw-4,laneX(laneAt(1))+w*.7), ly=V.nose+V.cl*1.2;
+ rr(lx,ly,tw,20,6,"#fff6df");c.fillStyle="#0d3b36";c.textAlign="left";c.fillText(name,lx+7,ly+15);
+}
+function oppTrain(){
+ const w8=G.signals.find(s=>s.state==="red");
+ if(w8&&!G.opp){const x=laneX(w8.lane),y=62+Math.sin(G.t*12)*4;rr(x-15,y-18,30,30,15,"#ff3b30");c.fillStyle="#fff";c.font="800 22px sans-serif";c.textAlign="center";c.fillText("!",x,y+5)}
+ const o=G.opp;if(!o)return;const x=laneX(o.lane),w=V.lw*.62,len=o.len*V.ppk,bottom=yOf(o.km);
+ if(bottom<0){const y=62+Math.sin(G.t*12)*4;rr(x-15,y-18,30,30,15,"#ff3b30");c.fillStyle="#fff";c.font="800 22px sans-serif";c.textAlign="center";c.fillText("!",x,y+5)}
+ for(let i=0;i<4;i++){const cl=len/4,y=bottom-(i+1)*cl;coach(x,y,w,cl,i?"#2f8f5b":"#6a2f86",i?"#d9efe0":"#d9c3e8",!i,-1)}
+}
+function venadTrain(){
+ const t=G.vt;if(!t)return;const x=laneX(t.lane),w=V.lw*.62,cl=t.len/8*V.ppk,top=yOf(t.km);
+ for(let i=0;i<8;i++)coach(x,top+i*cl,w,cl,i?"#8a1f3d":"#f08a1d",i?"#f6d9a8":"#8a1f3d",!i,1);
+ rr(x-30,top+cl*1.3,60,18,5,"#fff6df");c.fillStyle="#8a1f3d";c.font="800 12px sans-serif";c.textAlign="center";c.fillText("VENAD",x,top+cl*1.3+13);
+}
+function draw(){
+ if(!G)return;
+ c.save();
+ if(G.shake>0)c.translate(rnd(-5,5),rnd(-5,5));
+ scenery(G.p*V.ppk);track();crossovers();stations();signals();oppTrain();venadTrain();playerTrain();passengers();
+ c.restore();
+ if(G.lvl>=3){c.fillStyle="#0a1a4a55";c.fillRect(0,0,V.w,V.h)}          // level 3: night
+ if(G.lvl>=2){c.strokeStyle="#dff4ff70";c.lineWidth=1.5;                  // level 2: monsoon
+  for(let k=0;k<70;k++){const x=seed(k,1)*V.w,y=(seed(k,2)*V.h+performance.now()*.6)%V.h;c.beginPath();c.moveTo(x,y);c.lineTo(x-4,y+14);c.stroke()}}
+}
+function drawRoute(){
+ const w=rc.clientWidth,x=km=>14+(w-28)*km/END;
+ r.clearRect(0,0,w,34);r.fillStyle="#ffffff44";r.fillRect(x(0),11,x(END)-x(0),4);
+ r.fillStyle="#f4b92f";r.fillRect(x(0),11,x(G.p)-x(0),4);
+ r.font="800 10px Nunito,sans-serif";
+ ST.forEach((s,i)=>{r.fillStyle=i<G.n?"#f4b92f":"#fff6df";r.beginPath();r.arc(x(s[2]),13,4,0,7);r.fill();
+  r.textAlign=i===0?"left":i===5?"right":"center";r.fillText(w<560?["TVM","KLM","KYJ","CNGR","KTYM","ERN"][i]:s[0],i===0?2:i===5?w-2:x(s[2]),31)});
+ const mark=(km,col)=>{if(km<0||km>END)return;r.fillStyle=col;r.fillRect(x(km)-4,2,8,8)};
+ mark(G.p+G.front,G.rear===null?"#4fc3e0":"#a7d948");if(G.rear!==null)mark(G.p-G.rear,"#4fc3e0");mark(G.p,"#ff5a44");
+}
+function hud(){
+ $("speed").textContent=Math.round(G.v);
+ const z=zone();$("limit").textContent=z.lim;
+ $("speed").style.color=G.v>z.lim+5?"#ff7a6b":"";
+ $("time").textContent=clock(Math.ceil(LIMIT_TIME-G.t));
+ $("score").textContent=G.score;$("people").textContent=G.people;
+ const passed=G.rear===null;
+ $("nf").textContent=passed?"Venad ahead":"MEMU ahead";$("mf").textContent=`(keep over ${passed?8:10})`;
+ $("lim").style.bottom=z.lim+"%";
+ for(const [t,b,val,min,max] of [["gf","bf",G.front,passed?8:10,40],["gr","br",G.rear,5,30]]){
+  $(t).textContent=val===null?"no train":Math.max(0,val).toFixed(0)+" km";
+  $(b).style.width=Math.max(0,Math.min(100,(val??max)/max*100))+"%";
+  $(b).style.background=val!==null&&val<min+1?"#ff5a44":val!==null&&val<min+3?"#f4b92f":"#a7d948";
+ }
+}
+
+/* ---------- input ---------- */
+const playing=()=>G&&!G.done&&!G.paused&&$("startS").hidden;
+function press(k){
+ if(!playing())return;
+ if(k==="ArrowLeft")changeLane(-1);if(k==="ArrowRight")changeLane(1);
+}
+addEventListener("keydown",e=>{
+ if(!$("startS").hidden||!$("endS").hidden)return;
+ if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();if(!e.repeat)press(e.key)}
+ if(e.code==="Space"&&playing()){e.preventDefault();setLever(0)}
+ if(e.key==="p"||e.key==="P")togglePause();
+});
+for(const b of document.querySelectorAll(".pad button")){
+ b.addEventListener("pointerdown",e=>{e.preventDefault();b.classList.add("on");press(b.dataset.k)});
+ for(const ev of ["pointerup","pointerleave","pointercancel"])b.addEventListener(ev,()=>b.classList.remove("on"));
+}
+const lv=$("lever");
+const drag=e=>{if(!playing())return;const r=lv.getBoundingClientRect();setLever(Math.round((r.bottom-14-e.clientY)/(r.height-28)*100))};
+lv.addEventListener("pointerdown",e=>{e.preventDefault();lv.setPointerCapture(e.pointerId);drag(e)});
+lv.addEventListener("pointermove",e=>{if(lv.hasPointerCapture(e.pointerId))drag(e)});
+lv.addEventListener("wheel",e=>{e.preventDefault();if(playing())setLever(lever-Math.sign(e.deltaY)*5)},{passive:false});
+let sx=null;
+$("cv").addEventListener("pointerdown",e=>sx=e.clientX);
+$("cv").addEventListener("pointerup",e=>{if(sx!==null&&Math.abs(e.clientX-sx)>40)press(e.clientX<sx?"ArrowLeft":"ArrowRight");sx=null});
+$("homeB").onclick=e=>{e.target.blur();if(!$("startS").hidden)return;const live=!G.done;togglePause(true);$("endS").hidden=true;$("resume").hidden=!live;$("startS").hidden=false};
+$("resume").onclick=()=>{$("startS").hidden=true;togglePause(false)};
+function togglePause(force){
+ if(!G||G.done||!$("startS").hidden)return;
+ G.paused=force??!G.paused;labels();
+}
+$("pauseB").onclick=e=>{togglePause();e.target.blur()};
+$("soundB").onclick=e=>{muted=!muted;labels();e.target.blur()};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)togglePause(true)});
+
+const narrow=matchMedia("(max-width:560px)");
+function labels(){const n=narrow.matches;
+ $("homeB").textContent=n?"⌂":"⌂ Home";$("pauseB").textContent=G&&G.paused?(n?"▶":"Resume"):(n?"❚❚":"Pause");
+ $("soundB").textContent=n?(muted?"🔇":"🔊"):(muted?"Sound off":"Sound on");
+ for(const [id,t] of [["homeB","Home"],["pauseB","Pause or resume"],["soundB","Sound on or off"]])$(id).setAttribute("aria-label",t)}
+narrow.addEventListener("change",labels);
+const buzz=ms=>{try{navigator.vibrate?.(ms)}catch(e){}};
+function start(){
+ try{navigator.wakeLock?.request("screen").catch(()=>{})}catch(e){}
+ try{audioInit()}catch(e){ac=null}
+ name=$("tname").value.trim()||"Malabar Magic";mode=$("mEasy").checked?"easy":"pro";
+ try{localStorage.setItem("trainName",name)}catch(e){}
+ $("startS").hidden=true;$("endS").hidden=true;document.activeElement?.blur();
+ fit();newGame();labels();
+}
+$("form").onsubmit=e=>{e.preventDefault();start()};
+$("again").onclick=start;
+$("home").onclick=()=>{$("endS").hidden=true;$("resume").hidden=true;$("startS").hidden=false};
+try{$("tname").value=localStorage.getItem("trainName")||""}catch(e){}
+
+fit();newGame();$("msg").hidden=true;$("progress").textContent=progressText();
+let last=performance.now();
+(function loop(now){
+ const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now||last;
+ update(dt);trainSound(dt);draw();hud();drawRoute();
+ requestAnimationFrame(loop);
+})(last);
+labels();
+</script>
+
+</body>
+</html>
